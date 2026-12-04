@@ -73,3 +73,49 @@ async def test_repeated_tab_listing_preserves_last_tab_protection(tab_count):
     else:
         await browser.call("browser_tabs", {"action": "close"})
         assert client.call_tool.call_args_list[1].args == ("browser_tabs", {"action": "close"})
+
+
+async def test_connect_forwards_xdg_cache_home_to_media_server(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from webarena_pro_mcp import mcp_client
+    from webarena_pro_mcp.media_policy import MediaSettings, schemas as media_schemas
+
+    captured = []
+
+    class FakeClient:
+        def __init__(self, params, **_):
+            self.params = params
+            self.index = len(captured)
+            captured.append(params)
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_):
+            return False
+
+        async def list_tools(self, cursor=None):
+            del cursor
+            if self.index == 0:
+                items = [SimpleNamespace(model_dump=lambda s=s, **_: s) for s in schemas()]
+                return SimpleNamespace(tools=items, next_cursor=None)
+            media_defs = media_schemas(MediaSettings())
+            items = [
+                SimpleNamespace(name=name, model_dump=lambda d=defn, **_: d)
+                for name, defn in media_defs.items()
+            ]
+            return SimpleNamespace(tools=items)
+
+    monkeypatch.setenv("XDG_CACHE_HOME", "/opt/cache")
+    monkeypatch.setenv("UNRELATED_SECRET", "do-not-forward")
+    monkeypatch.setattr(mcp_client, "Client", FakeClient)
+    monkeypatch.setattr(mcp_client, "server_path", lambda: tmp_path / "server.js")
+
+    policy = ToolPolicy(["http://example.test"], media=MediaSettings())
+    async with mcp_client.connect("http://127.0.0.1:9222", tmp_path / "browser", policy, 1):
+        pass
+
+    assert len(captured) == 2
+    assert "XDG_CACHE_HOME" not in captured[0].env
+    assert captured[1].env["XDG_CACHE_HOME"] == "/opt/cache"
+    assert "UNRELATED_SECRET" not in captured[1].env
