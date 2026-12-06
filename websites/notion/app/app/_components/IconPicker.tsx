@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import EmojiPicker, { Theme } from "emoji-picker-react";
+import EmojiPicker, { EmojiStyle, Theme } from "emoji-picker-react";
 import { Smile, X } from "lucide-react";
 import { getCustomEmojis, resolveIcon, type CustomEmoji } from "@/lib/workspace-ui";
 
@@ -105,6 +105,7 @@ export default function IconPicker({ icon, onChange, onRemove, workspaceId }: Ic
             height={360}
             width={304}
             theme={Theme.LIGHT}
+            emojiStyle={EmojiStyle.NATIVE}
             onEmojiClick={(data) => {
               onChange(data.emoji);
               setOpen(false);
