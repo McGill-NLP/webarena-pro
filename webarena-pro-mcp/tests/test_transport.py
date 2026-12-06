@@ -119,3 +119,61 @@ async def test_connect_forwards_xdg_cache_home_to_media_server(tmp_path, monkeyp
     assert "XDG_CACHE_HOME" not in captured[0].env
     assert captured[1].env["XDG_CACHE_HOME"] == "/opt/cache"
     assert "UNRELATED_SECRET" not in captured[1].env
+
+
+async def test_unstaged_file_chooser_modal_is_cancelled_and_re_snapshotted():
+    policy = ToolPolicy(["http://example.test"])
+    policy.expose(schemas())
+    policy.observe('- button "Upload" [ref=e1]')
+    client = AsyncMock()
+    client.call_tool.side_effect = [
+        CallToolResult(
+            content=[
+                TextContent(
+                    type="text",
+                    text=(
+                        "### Modal state\n"
+                        "- [File chooser]: can be handled by browser_file_upload"
+                    ),
+                )
+            ]
+        ),
+        CallToolResult(content=[TextContent(type="text", text="Cancelled")]),
+        CallToolResult(content=[TextContent(type="text", text='### Snapshot\n- button "Upload" [ref=e2]')]),
+    ]
+    result = await MCPBrowser(client, policy, 1).call("browser_click", {"target": "e1"})
+    assert result["isError"] is True
+    assert result["rejected_before_action"] is True
+    assert "no staged upload files" in text_content(result)
+    assert policy.refs == {"e2"}
+    assert [c.args[0] for c in client.call_tool.call_args_list] == [
+        "browser_click",
+        "browser_file_upload",
+        "browser_snapshot",
+    ]
+
+
+async def test_active_non_upload_modal_preserves_refs_and_skips_passive_inventory():
+    policy = ToolPolicy(["http://example.test"])
+    policy.expose(schemas())
+    policy.observe('- button "Open" [ref=e1]')
+    client = AsyncMock()
+    client.call_tool.side_effect = [
+        CallToolResult(content=[TextContent(type="text", text="Clicked")]),
+        CallToolResult(
+            content=[
+                TextContent(
+                    type="text",
+                    text="Error: Tool browser_snapshot does not handle the modal state.",
+                )
+            ],
+            is_error=True,
+        ),
+    ]
+    media_client = AsyncMock()
+    result = await MCPBrowser(client, policy, 1, media_client=media_client).call(
+        "browser_click", {"target": "e1"}
+    )
+    assert policy.refs == {"e1"}
+    media_client.call_tool.assert_not_awaited()
+    assert result["automatic_observation"]["isError"] is True

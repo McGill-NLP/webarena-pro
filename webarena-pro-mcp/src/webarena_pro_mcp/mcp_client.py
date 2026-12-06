@@ -24,8 +24,42 @@ from .runtime import server_path
 from .tool_policy import PolicyError, ToolPolicy
 
 
+_CANCELLED_UPLOAD_MSG = (
+    "Error: File chooser was cancelled because this episode has no staged "
+    "upload files (files created outside the browser cannot be uploaded). "
+    "Create, type, or draw the required content directly inside the web "
+    "application UI."
+)
+_FILE_CHOOSER_MODAL_RE = re.compile(
+    r"^### Modal state[ \t]*\r?\n"
+    r"(?:(?!### )[^\r\n]*\r?\n)*?"
+    r"- \[File chooser\]: can be handled by [^\r\n]*\bbrowser_file_upload\b",
+    re.MULTILINE | re.IGNORECASE,
+)
+_MODAL_STATE_HEADER_RE = re.compile(
+    r"(?:^### Modal state[ \t]*\r?$|does not handle the modal state)",
+    re.MULTILINE | re.IGNORECASE,
+)
+
+
 class UnsupportedObservationError(RuntimeError):
     pass
+
+
+def _is_file_chooser_modal(text: str) -> bool:
+    return bool(_FILE_CHOOSER_MODAL_RE.search(text))
+
+
+def _is_modal_error(result: dict) -> bool:
+    return bool(result.get("isError")) and bool(_MODAL_STATE_HEADER_RE.search(text_content(result)))
+
+
+def _cancelled_upload_result() -> dict:
+    return {
+        "content": [{"type": "text", "text": _CANCELLED_UPLOAD_MSG}],
+        "isError": True,
+        "rejected_before_action": True,
+    }
 
 
 def result_content(result) -> dict:
@@ -227,6 +261,26 @@ class MCPBrowser:
         needs_snapshot = name not in {"browser_snapshot", "browser_find", "browser_take_screenshot"}
         if name == "browser_tabs" and arguments.get("action") == "list":
             needs_snapshot = False
+        async def _try_cancel_upload() -> bool:
+            cancel_result = result_content(
+                await self.client.call_tool(
+                    "browser_file_upload", {}, read_timeout_seconds=self.timeout
+                )
+            )
+            return not cancel_result["isError"]
+
+        can_auto_cancel = not self.policy.uploads and name != "browser_file_upload"
+        cancel_attempted = False
+        if (
+            can_auto_cancel
+            and (needs_snapshot or result["isError"])
+            and _is_file_chooser_modal(text_content(result))
+        ):
+            cancel_attempted = True
+            if await _try_cancel_upload():
+                result = _cancelled_upload_result()
+
+        modal_blocked = False
         if needs_snapshot:
             snapshot_args = self.policy.validate("browser_snapshot", {})
             snapshot = result_content(
@@ -236,13 +290,37 @@ class MCPBrowser:
                     read_timeout_seconds=self.timeout,
                 )
             )
+            if (
+                can_auto_cancel
+                and not cancel_attempted
+                and snapshot["isError"]
+                and _is_file_chooser_modal(text_content(snapshot))
+            ):
+                if await _try_cancel_upload():
+                    result = _cancelled_upload_result()
+                    snapshot = result_content(
+                        await self.client.call_tool(
+                            "browser_snapshot",
+                            snapshot_args,
+                            read_timeout_seconds=self.timeout,
+                        )
+                    )
             result["automatic_observation"] = snapshot
             result["content"].extend(snapshot["content"])
-            self.policy.refs.clear()
+            if _is_modal_error(snapshot):
+                modal_blocked = True
+            else:
+                self.policy.refs.clear()
+        elif _is_modal_error(result):
+            modal_blocked = True
         self.policy.observe(text_content(result))
         result["server"] = "playwright"
-        if self.media_client is not None:
-            sources = await self.inventory()
+        if self.media_client is not None and not modal_blocked:
+            try:
+                sources = await self.inventory()
+            except BrowserIdentityError:
+                sources = []
+                self.inventory_diagnostic = None
             if self.inventory_diagnostic:
                 result["media_inventory"] = self.inventory_diagnostic
                 if self.inventory_diagnostic["url_category"] == "browser_error":
