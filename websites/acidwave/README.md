@@ -47,6 +47,11 @@ The backend runs on `/api` (proxied from nginx):
 - **Database**: PostgreSQL with 30 songs, 25 artists, 27 albums pre-seeded
 - Single Docker container — PostgreSQL data baked into the image
 - **Audio data**: local `/audio/*.mp3` song assets are downloaded at build time from `WebArena-Pro/acidwave-data`
+- Album covers and artist photos are checked into [the artwork directory](acidwave-app/public/artwork). Vite copies them into the frontend build and nginx serves them at `/artwork/`. The JPEG filenames retain their Unsplash photo IDs.
+
+With the container running and Playwright Chromium installed, run
+`python tests/smoke_offline_artwork.py --url http://localhost:3000` to check
+the seeded galleries with external browser requests blocked.
 
 ## Cross-site transcription task
 

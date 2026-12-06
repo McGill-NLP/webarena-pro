@@ -199,7 +199,7 @@ export function AlbumDetailPage({ album, onClose, onPlaySong, onPlayAlbum, curre
             {/* Album Cover */}
             <div className="flex-shrink-0">
               <img
-                src={album.cover_url || 'https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?w=300&h=300&fit=crop'}
+                src={album.cover_url || '/artwork/photo-1614613535308-eb5fbd3d2c17.jpg'}
                 alt={album.title}
                 className="w-56 h-56 rounded-lg shadow-2xl object-cover border border-[#333]"
               />

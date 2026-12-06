@@ -177,7 +177,7 @@ export async function createPlaylist(playlistData) {
     ? {
         name: playlistData,
         description: 'User created playlist',
-        cover_url: 'https://images.unsplash.com/photo-1507838153414-b4b713384a76?w=500',
+        cover_url: '/artwork/photo-1507838153414-b4b713384a76.jpg',
         is_public: true,
         user_id: 'guest',
       }
@@ -291,7 +291,7 @@ export function transformSongData(backendSong) {
   const albumCover = backendSong.album?.cover_url;
 
   // Cover priority: song cover > album cover > default
-  const coverUrl = backendSong.cover_url || albumCover || artistAvatar || 'https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?w=300&h=300&fit=crop';
+  const coverUrl = backendSong.cover_url || albumCover || artistAvatar || '/artwork/photo-1614613535308-eb5fbd3d2c17.jpg';
 
   // Extract year from release_date
   const year = backendSong.release_date
