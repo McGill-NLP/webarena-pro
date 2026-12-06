@@ -394,10 +394,13 @@ async def connect(endpoint: str, workspace: Path, policy: ToolPolicy, timeout: f
             )
             media_env = dict(env)
             # Only the transcription credential reaches this server; no agent or judge keys.
+            # Forward XDG_CACHE_HOME so offline Harbor images locate pre-cached
+            # local Whisper weights (Dockerfile sets XDG_CACHE_HOME=/opt/cache).
             for key in (
                 "WEBARENA_PRO_ASR_API_KEY",
                 "WEBARENA_PRO_ASR_BASE_URL",
                 "WEBARENA_PRO_WHISPER_MODEL",
+                "XDG_CACHE_HOME",
             ):
                 if key in os.environ:
                     media_env[key] = os.environ[key]

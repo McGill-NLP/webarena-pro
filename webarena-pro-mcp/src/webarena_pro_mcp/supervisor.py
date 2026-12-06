@@ -106,6 +106,37 @@ def browser_origins(urls):
     return origins
 
 
+_CHROMIUM_DISABLE_FEATURES = (
+    "LocalNetworkAccessChecks",
+    "LocalNetworkAccessChecksWebSockets",
+    "LocalNetworkAccessChecksWebRTC",
+    "BlockInsecurePrivateNetworkRequests",
+)
+
+
+def browser_launch_args(task_origins: list[str]) -> list[str]:
+    """Build Chromium launch flags for offline private-network task sites."""
+    args = [
+        "--remote-debugging-address=127.0.0.1",
+        "--remote-debugging-port=0",
+        # BrowserGuard enforces URLPolicy at the Playwright/CDP layer. Chromium's
+        # Local Network Access checks otherwise block private Docker Compose
+        # WebSockets (e.g. ws://mydrive:7860, ws://mattermost:8065).
+        "--disable-features=" + ",".join(_CHROMIUM_DISABLE_FEATURES),
+        # Headless Chromium lacks a microphone; provide a synthetic audio device
+        # so audio call UIs (e.g. Mattermost Calls) do not fail with NotFoundError.
+        "--use-fake-ui-for-media-stream",
+        "--use-fake-device-for-media-stream",
+    ]
+    insecure_origins = [url for url in task_origins if url.startswith("http:")]
+    if insecure_origins:
+        # Benchmark sites are private HTTP deployments (e.g. Harbor's
+        # http://penpot:9001). Their Clipboard API still needs a secure
+        # context; never grant that exception to arbitrary origins.
+        args.append("--unsafely-treat-insecure-origin-as-secure=" + ",".join(insecure_origins))
+    return args
+
+
 def private_paths(sites: tuple[str, ...]) -> list[str]:
     from webarena_pro_core.eval.api_registry import SITE_API_REGISTRY
     from webarena_pro_core.state_reset import reset_endpoints_for_site
@@ -421,13 +452,7 @@ async def _serve_async(
         if task.startup_wait_seconds:
             await asyncio.sleep(task.startup_wait_seconds)
         task_origins = browser_origins(urls.values())
-        insecure_origins = [url for url in task_origins if url.startswith("http:")]
-        browser_args = ["--remote-debugging-address=127.0.0.1", "--remote-debugging-port=0"]
-        if insecure_origins:
-            # Benchmark sites are private HTTP deployments (e.g. Harbor's
-            # http://penpot:9001). Their Clipboard API still needs a secure
-            # context; never grant that exception to arbitrary origins.
-            browser_args.append("--unsafely-treat-insecure-origin-as-secure=" + ",".join(insecure_origins))
+        browser_args = browser_launch_args(task_origins)
         runtime = await async_playwright().start()
         context = await runtime.chromium.launch_persistent_context(
             temp.name,

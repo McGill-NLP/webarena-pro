@@ -57,3 +57,24 @@ async def test_devtools_port_does_not_retry_other_filesystem_errors(tmp_path):
     (tmp_path / "DevToolsActivePort").mkdir()
     with pytest.raises(IsADirectoryError):
         await wait_for_devtools_endpoint(tmp_path)
+
+
+def test_browser_launch_args_include_lna_disables_fake_audio_and_http_origins():
+    from webarena_pro_mcp.supervisor import browser_launch_args
+
+    args = browser_launch_args(["http://mattermost:8065", "https://site.test:443"])
+    assert "--remote-debugging-address=127.0.0.1" in args
+    assert "--remote-debugging-port=0" in args
+    assert "--use-fake-ui-for-media-stream" in args
+    assert "--use-fake-device-for-media-stream" in args
+    assert any(
+        a.startswith("--disable-features=")
+        and "LocalNetworkAccessChecksWebSockets" in a
+        and "LocalNetworkAccessChecks" in a
+        and "BlockInsecurePrivateNetworkRequests" in a
+        for a in args
+    )
+    assert "--unsafely-treat-insecure-origin-as-secure=http://mattermost:8065" in args
+
+    https_only = browser_launch_args(["https://site.test:443"])
+    assert not any(a.startswith("--unsafely-treat-insecure-origin-as-secure=") for a in https_only)
