@@ -226,7 +226,7 @@ export function ArtistDetailPage({ artistId, initialArtist, onClose, onPlaySong,
             <div className="flex-shrink-0">
               <div className="w-56 h-56 rounded-full overflow-hidden shadow-2xl border-4 border-[#333]">
                 <img
-                  src={artist.avatar_url || artist.image || 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=300&h=300&fit=crop'}
+                  src={artist.avatar_url || artist.image || '/artwork/photo-1493225457124-a3eb161ffa5f.jpg'}
                   alt={artist.name}
                   className="w-full h-full object-cover"
                 />
@@ -438,7 +438,7 @@ export function ArtistDetailPage({ artistId, initialArtist, onClose, onPlaySong,
                           album.cover_url ||
                           artist?.image ||
                           artist?.avatar_url ||
-                          'https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?w=300&h=300&fit=crop'
+                          '/artwork/photo-1614613535308-eb5fbd3d2c17.jpg'
                         }
                         alt={album.title}
                         className="w-full aspect-square object-cover group-hover:scale-105 transition-transform duration-300"
@@ -448,7 +448,7 @@ export function ArtistDetailPage({ artistId, initialArtist, onClose, onPlaySong,
                           e.target.src =
                             artist?.image ||
                             artist?.avatar_url ||
-                            'https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?w=300&h=300&fit=crop';
+                            '/artwork/photo-1614613535308-eb5fbd3d2c17.jpg';
                         }}
                       />
                       {/* Play overlay on hover */}
