@@ -20,7 +20,7 @@ In a shell on that host:
 git clone https://github.com/McGill-NLP/webarena-pro.git
 cd webarena-pro/webarena-pro-harbor
 uv sync --python 3.12 --locked --group dev
-uv tool install 'harbor @ git+https://github.com/harbor-framework/harbor.git@981a4b246aef3c68b3d1b5aa27cecb703692b1f9'
+uv tool install --with 'supabase<3' 'harbor @ git+https://github.com/harbor-framework/harbor.git@981a4b246aef3c68b3d1b5aa27cecb703692b1f9'
 harbor --version
 docker info
 docker compose version

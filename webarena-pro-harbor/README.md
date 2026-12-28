@@ -31,10 +31,11 @@ uv run --locked webarena-pro-harbor build-runtime
 `build-runtime` builds wheels for Core, media, MCP, and this package, then builds the
 local `webarena-pro-harbor:local` image with Chromium, the pinned Playwright MCP
 server, and FFmpeg. It does not push an image. Install Harbor in its own tool
-environment, independently of the browser service's MCP SDK:
+environment, independently of the browser service's MCP SDK. Use Supabase 2.x
+to keep the `postgrest.exceptions.APIError` import this Harbor revision needs.
 
 ```bash
-uv tool install 'harbor @ git+https://github.com/harbor-framework/harbor.git@981a4b246aef3c68b3d1b5aa27cecb703692b1f9'
+uv tool install --with 'supabase<3' 'harbor @ git+https://github.com/harbor-framework/harbor.git@981a4b246aef3c68b3d1b5aa27cecb703692b1f9'
 ```
 
 For a shared deployment, build/tag/push the runtime through your normal image
