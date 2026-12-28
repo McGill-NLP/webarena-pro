@@ -27,18 +27,7 @@ jobs:
           node-version: '22'
       - uses: astral-sh/setup-uv@v5
       - name: Configure Ubuntu package downloads
-        run: |
-          # Use Ubuntu's HTTPS archive instead of cloud-provider mirrors.
-          for apt_sources in /etc/apt/sources.list /etc/apt/sources.list.d/ubuntu.sources; do
-            if [ -f "$apt_sources" ]; then
-              sudo sed -i -E 's|mirror\+file:/etc/apt/apt-mirrors.txt|https://archive.ubuntu.com/ubuntu/|g; s|https?://[^ /]*archive\.ubuntu\.com/ubuntu/?|https://archive.ubuntu.com/ubuntu/|g' "$apt_sources"
-            fi
-          done
-          sudo tee /etc/apt/apt.conf.d/80webarena-ci-network > /dev/null <<'APT'
-          Acquire::Retries "2";
-          Acquire::http::Timeout "30";
-          Acquire::https::Timeout "30";
-          APT
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/configure-apt.sh"
       - name: Install locked adapter and browser dependencies
         timeout-minutes: 7
         run: |
@@ -56,7 +45,8 @@ jobs:
       - name: Build the runtime and install the reference Harbor revision
         run: |
           uv run --locked webarena-pro-harbor build-runtime --tag webarena-pro-harbor:issue167
-          uv tool install 'harbor @ git+https://github.com/harbor-framework/harbor.git@981a4b246aef3c68b3d1b5aa27cecb703692b1f9'
+          # This Harbor revision imports postgrest.exceptions.APIError from the Supabase 2.x stack.
+          uv tool install --with 'supabase<3' 'harbor @ git+https://github.com/harbor-framework/harbor.git@981a4b246aef3c68b3d1b5aa27cecb703692b1f9'
       - name: Run two isolated native Harbor trials
         env:
           WP_HARBOR_EVAL_TOKEN: harbor-fixture-only-token

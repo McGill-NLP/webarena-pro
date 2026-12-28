@@ -36,18 +36,7 @@ jobs:
         uses: astral-sh/setup-uv@v5
 
       - name: Configure Ubuntu package downloads
-        run: |
-          # Use Ubuntu's HTTPS archive instead of cloud-provider mirrors.
-          for apt_sources in /etc/apt/sources.list /etc/apt/sources.list.d/ubuntu.sources; do
-            if [ -f "$apt_sources" ]; then
-              sudo sed -i -E 's|mirror\+file:/etc/apt/apt-mirrors.txt|https://archive.ubuntu.com/ubuntu/|g; s|https?://[^ /]*archive\.ubuntu\.com/ubuntu/?|https://archive.ubuntu.com/ubuntu/|g' "$apt_sources"
-            fi
-          done
-          sudo tee /etc/apt/apt.conf.d/80webarena-ci-network > /dev/null <<'APT'
-          Acquire::Retries "2";
-          Acquire::http::Timeout "30";
-          Acquire::https::Timeout "30";
-          APT
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/configure-apt.sh"
       - name: Install package and test deps
         run: uv sync --locked --group dev
 
